@@ -68,6 +68,7 @@ fsrefs_test_attribute_values_SOURCES = \
 	fsrefs_test_unused.h
 
 fsrefs_test_attribute_values_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libfsrefs/libfsrefs.la \
 	@LIBCERROR_LIBADD@
 
@@ -116,6 +117,7 @@ fsrefs_test_block_tree_node_SOURCES = \
 	fsrefs_test_unused.h
 
 fsrefs_test_block_tree_node_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libfsrefs/libfsrefs.la \
 	@LIBCERROR_LIBADD@
 
@@ -184,6 +186,7 @@ fsrefs_test_directory_entry_SOURCES = \
 	fsrefs_test_unused.h
 
 fsrefs_test_directory_entry_LDADD = \
+	@LIBCDATA_LIBADD@ \
 	../libfsrefs/libfsrefs.la \
 	@LIBCERROR_LIBADD@
 

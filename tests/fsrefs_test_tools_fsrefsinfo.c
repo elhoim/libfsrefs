@@ -606,6 +606,66 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
+
+/* Runs the fsrefsinfo main function with the calls of a lock function failing in turn,
+ * starting after the minimum number of attempts, until the error message is printed
+ * Note that more calls can be needed when separate shared libraries, such as libcdata,
+ * are used, since these have their own locks
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_tools_fsrefsinfo_run_with_lock_failures(
+     int argc,
+     system_character_t * const argv[],
+     int *attempts_before_fail,
+     int minimum_number_of_attempts,
+     const char *error_message )
+{
+	const char *message    = NULL;
+	int function_failed    = 0;
+	int number_of_attempts = minimum_number_of_attempts;
+	int result             = 0;
+
+	while( message == NULL )
+	{
+		result = fsrefs_test_tools_fsrefsinfo_run_with_failure(
+		          argc,
+		          argv,
+		          attempts_before_fail,
+		          number_of_attempts,
+		          &function_failed );
+
+		if( function_failed == 0 )
+		{
+			break;
+		}
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 EXIT_FAILURE );
+
+		message = strstr(
+		           fsrefs_test_tools_fsrefsinfo_error_output,
+		           error_message );
+
+		number_of_attempts++;
+	}
+	/* The lock function cannot be made to fail if the first call did not fail
+	 */
+	if( number_of_attempts > minimum_number_of_attempts )
+	{
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error message",
+		 message );
+	}
+	return( 1 );
+
+on_error:
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
+
 #if defined( FSREFS_TEST_FUNCTION_HOOKS ) || defined( HAVE_FSREFS_TEST_MEMORY ) || defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
 
 /* Tests the fsrefsinfo main function with functions failing
@@ -615,8 +675,11 @@ int fsrefs_test_tools_fsrefsinfo_main_functions_fail(
      void )
 {
 	system_character_t *argv_volume[ 3 ]    = { _SYSTEM_STRING( "fsrefsinfo" ), _SYSTEM_STRING( FSREFS_TEST_TOOLS_FSREFSINFO_FILENAME ), NULL };
-	int function_failed                     = 0;
 	int result                              = 0;
+
+#if defined( FSREFS_TEST_FUNCTION_HOOKS ) || defined( HAVE_FSREFS_TEST_MEMORY )
+	int function_failed                     = 0;
+#endif
 
 #if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
 	system_character_t *argv_hierarchy[ 4 ] = { _SYSTEM_STRING( "fsrefsinfo" ), _SYSTEM_STRING( "-H" ), _SYSTEM_STRING( FSREFS_TEST_TOOLS_FSREFSINFO_FILENAME ), NULL };
@@ -680,88 +743,56 @@ int fsrefs_test_tools_fsrefsinfo_main_functions_fail(
 
 #if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
 
-	result = fsrefs_test_tools_fsrefsinfo_run_with_failure(
+	result = fsrefs_test_tools_fsrefsinfo_run_with_lock_failures(
 	          2,
 	          argv_volume,
 	          &fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail,
 	          0,
-	          &function_failed );
+	          "Unable to print volume information." );
 
-	if( function_failed != 0 )
-	{
-		FSREFS_TEST_ASSERT_EQUAL_INT(
-		 "result",
-		 result,
-		 EXIT_FAILURE );
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
-		FSREFS_TEST_ASSERT_IS_NOT_NULL(
-		 "error message",
-		 strstr(
-		  fsrefs_test_tools_fsrefsinfo_error_output,
-		  "Unable to print volume information." ) );
-	}
-	result = fsrefs_test_tools_fsrefsinfo_run_with_failure(
+	result = fsrefs_test_tools_fsrefsinfo_run_with_lock_failures(
 	          3,
 	          argv_hierarchy,
 	          &fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail,
 	          0,
-	          &function_failed );
+	          "Unable to print file system hierarchy." );
 
-	if( function_failed != 0 )
-	{
-		FSREFS_TEST_ASSERT_EQUAL_INT(
-		 "result",
-		 result,
-		 EXIT_FAILURE );
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
-		FSREFS_TEST_ASSERT_IS_NOT_NULL(
-		 "error message",
-		 strstr(
-		  fsrefs_test_tools_fsrefsinfo_error_output,
-		  "Unable to print file system hierarchy." ) );
-	}
 	/* The first 3 write locks are used to open the volume and retrieve its name
 	 */
-	result = fsrefs_test_tools_fsrefsinfo_run_with_failure(
+	result = fsrefs_test_tools_fsrefsinfo_run_with_lock_failures(
 	          2,
 	          argv_volume,
 	          &fsrefs_test_pthread_rwlock_wrlock_attempts_before_fail,
 	          3,
-	          &function_failed );
+	          "Unable to close info handle." );
 
-	if( function_failed != 0 )
-	{
-		FSREFS_TEST_ASSERT_EQUAL_INT(
-		 "result",
-		 result,
-		 EXIT_FAILURE );
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
-		FSREFS_TEST_ASSERT_IS_NOT_NULL(
-		 "error message",
-		 strstr(
-		  fsrefs_test_tools_fsrefsinfo_error_output,
-		  "Unable to close info handle." ) );
-	}
-	result = fsrefs_test_tools_fsrefsinfo_run_with_failure(
+	result = fsrefs_test_tools_fsrefsinfo_run_with_lock_failures(
 	          2,
 	          argv_volume,
 	          &fsrefs_test_pthread_rwlock_destroy_attempts_before_fail,
 	          0,
-	          &function_failed );
+	          "Unable to free info handle." );
 
-	if( function_failed != 0 )
-	{
-		FSREFS_TEST_ASSERT_EQUAL_INT(
-		 "result",
-		 result,
-		 EXIT_FAILURE );
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
-		FSREFS_TEST_ASSERT_IS_NOT_NULL(
-		 "error message",
-		 strstr(
-		  fsrefs_test_tools_fsrefsinfo_error_output,
-		  "Unable to free info handle." ) );
-	}
 #endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
 
 	remove(
