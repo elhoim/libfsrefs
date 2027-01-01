@@ -39,6 +39,7 @@
 
 #include "../libfsrefs/libfsrefs_block_reference.h"
 #include "../libfsrefs/libfsrefs_io_handle.h"
+#include "../libfsrefs/libfsrefs_libcdata.h"
 #include "../libfsrefs/libfsrefs_ministore_node.h"
 #include "../libfsrefs/libfsrefs_node_record.h"
 
@@ -2184,6 +2185,500 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsrefs_ministore_node_get_record_by_key function with an invalid records array
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_ministore_node_get_record_by_key_invalid_records(
+     void )
+{
+	uint8_t node_data[ 256 ];
+
+	uint8_t key_data[ 4 ]                      = { 0x00, 0x02, 0x00, 0x00 };
+	libcdata_array_t *records_array            = NULL;
+	libcerror_error_t *error                   = NULL;
+	libfsrefs_io_handle_t *io_handle           = NULL;
+	libfsrefs_ministore_node_t *ministore_node = NULL;
+	libfsrefs_node_record_t *node_record       = NULL;
+	int entry_index                            = 0;
+	int result                                 = 0;
+
+	/* Initialize test
+	 */
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->major_format_version = 1;
+
+	result = libfsrefs_ministore_node_initialize(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsrefs_test_build_ministore_node_data(
+	          node_data,
+	          256,
+	          0,
+	          0,
+	          key_data,
+	          4,
+	          key_data,
+	          4,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_read_data(
+	          ministore_node,
+	          io_handle,
+	          node_data,
+	          256,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test missing records array
+	 */
+	records_array                 = ministore_node->records_array;
+	ministore_node->records_array = NULL;
+
+	result = libfsrefs_ministore_node_get_record_by_key(
+	          ministore_node,
+	          key_data,
+	          4,
+	          &node_record,
+	          &error );
+
+	ministore_node->records_array = records_array;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test missing record
+	 */
+	result = libcdata_array_append_entry(
+	          ministore_node->records_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_get_record_by_key(
+	          ministore_node,
+	          key_data,
+	          4,
+	          &node_record,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "node_record",
+	 node_record );
+
+	/* Clean up
+	 */
+	result = libfsrefs_ministore_node_free(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ministore_node != NULL )
+	{
+		libfsrefs_ministore_node_free(
+		 &ministore_node,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+/* Tests the libfsrefs_ministore_node_read_data and read_file_io_handle functions with memory functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_ministore_node_read_memory_fail(
+     void )
+{
+	uint8_t block_data[ 4096 ];
+	uint8_t node_data[ 1024 ];
+
+	uint8_t key_data[ 4 ]                        = { 0x00, 0x02, 0x00, 0x00 };
+	libbfio_handle_t *file_io_handle             = NULL;
+	libcerror_error_t *error                     = NULL;
+	libfsrefs_block_reference_t *block_reference = NULL;
+	libfsrefs_io_handle_t *io_handle             = NULL;
+	libfsrefs_ministore_node_t *ministore_node   = NULL;
+	int number_of_entries                        = 0;
+	int result                                   = 0;
+
+	/* Initialize test
+	 */
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->major_format_version = 1;
+
+	result = libfsrefs_ministore_node_initialize(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A node with more records than the initial size of the records array
+	 */
+	result = fsrefs_test_build_ministore_node_data(
+	          node_data,
+	          1024,
+	          0,
+	          17,
+	          key_data,
+	          4,
+	          key_data,
+	          4,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with more entries than the initial size of the array
+	 */
+	result = libfsrefs_ministore_node_read_data(
+	          ministore_node,
+	          io_handle,
+	          node_data,
+	          1024,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_get_number_of_records(
+	          ministore_node,
+	          &number_of_entries,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 17 );
+
+	result = libfsrefs_ministore_node_free(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_initialize(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with realloc failing
+	 */
+	fsrefs_test_realloc_attempts_before_fail = 0;
+
+	result = libfsrefs_ministore_node_read_data(
+	          ministore_node,
+	          io_handle,
+	          node_data,
+	          1024,
+	          &error );
+
+	if( fsrefs_test_realloc_attempts_before_fail != -1 )
+	{
+		fsrefs_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_get_number_of_entries(
+		          ministore_node->records_array,
+		          &number_of_entries,
+		          &error );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "number_of_entries",
+		 number_of_entries,
+		 0 );
+	}
+	result = libfsrefs_ministore_node_free(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test reading a format version 3 block with memcpy of the signature failing
+	 */
+	if( memory_set(
+	     block_data,
+	     0,
+	     4096 ) == NULL )
+	{
+		goto on_error;
+	}
+	block_data[ 0 ] = 'M';
+	block_data[ 1 ] = 'S';
+	block_data[ 2 ] = 'B';
+	block_data[ 3 ] = '+';
+
+	/* The ministore node follows the 80 byte metadata block header
+	 */
+	if( memory_copy(
+	     &( block_data[ 80 ] ),
+	     node_data,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+	io_handle->major_format_version = 3;
+	io_handle->metadata_block_size  = 4096;
+
+	result = libfsrefs_block_reference_initialize(
+	          &block_reference,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	block_reference->block_numbers[ 0 ] = 1;
+	block_reference->block_offsets[ 0 ] = 0;
+
+	result = fsrefs_test_open_file_io_handle(
+	          &file_io_handle,
+	          block_data,
+	          4096,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_initialize(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The first memcpy reads the block, the second copies the signature
+	 */
+	fsrefs_test_memcpy_attempts_before_fail = 1;
+
+	result = libfsrefs_ministore_node_read_file_io_handle(
+	          ministore_node,
+	          io_handle,
+	          file_io_handle,
+	          block_reference,
+	          &error );
+
+	if( fsrefs_test_memcpy_attempts_before_fail != -1 )
+	{
+		fsrefs_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	/* Clean up
+	 */
+	result = libfsrefs_ministore_node_free(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsrefs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfsrefs_block_reference_free(
+	          &block_reference,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ministore_node != NULL )
+	{
+		libfsrefs_ministore_node_free(
+		 &ministore_node,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		fsrefs_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( block_reference != NULL )
+	{
+		libfsrefs_block_reference_free(
+		 &block_reference,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -2221,6 +2716,18 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_ministore_node_read_data",
 	 fsrefs_test_ministore_node_read_data );
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_ministore_node_read_memory_fail",
+	 fsrefs_test_ministore_node_read_memory_fail );
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_ministore_node_get_record_by_key_invalid_records",
+	 fsrefs_test_ministore_node_get_record_by_key_invalid_records );
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_ministore_node_read_file_io_handle",

@@ -50,6 +50,7 @@ check_PROGRAMS = \
 	fsrefs_test_objects_tree \
 	fsrefs_test_superblock \
 	fsrefs_test_support \
+	fsrefs_test_tools_fsrefsinfo \
 	fsrefs_test_tools_getopt \
 	fsrefs_test_tools_info_handle \
 	fsrefs_test_tools_output \
@@ -426,6 +427,45 @@ fsrefs_test_support_LDADD = \
 	../libfsrefs/libfsrefs.la \
 	@LIBCERROR_LIBADD@
 
+fsrefs_test_tools_fsrefsinfo_SOURCES = \
+	../fsrefstools/fsrefsinfo.c \
+	../fsrefstools/fsrefstools_getopt.c ../fsrefstools/fsrefstools_getopt.h \
+	../fsrefstools/fsrefstools_output.c ../fsrefstools/fsrefstools_output.h \
+	../fsrefstools/fsrefstools_signal.c ../fsrefstools/fsrefstools_signal.h \
+	../fsrefstools/fsrefstools_unused.h \
+	../fsrefstools/info_handle.c ../fsrefstools/info_handle.h \
+	fsrefs_test_function_hooks.c fsrefs_test_function_hooks.h \
+	fsrefs_test_functions.c fsrefs_test_functions.h \
+	fsrefs_test_libbfio.h \
+	fsrefs_test_libcerror.h \
+	fsrefs_test_libcnotify.h \
+	fsrefs_test_libfsrefs.h \
+	fsrefs_test_macros.h \
+	fsrefs_test_memory.c fsrefs_test_memory.h \
+	fsrefs_test_rwlock.c fsrefs_test_rwlock.h \
+	fsrefs_test_tools_fsrefsinfo.c \
+	fsrefs_test_unused.h
+
+fsrefs_test_tools_fsrefsinfo_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	-Dmain=fsrefsinfo_main \
+	-Dwmain=fsrefsinfo_wmain
+
+fsrefs_test_tools_fsrefsinfo_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsrefs/libfsrefs.la \
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@LIBINTL@ \
+	@PTHREAD_LIBADD@
+
 fsrefs_test_tools_getopt_SOURCES = \
 	../fsrefstools/fsrefstools_getopt.c ../fsrefstools/fsrefstools_getopt.h \
 	fsrefs_test_libcerror.h \
@@ -446,6 +486,7 @@ fsrefs_test_tools_info_handle_SOURCES = \
 	fsrefs_test_libfsrefs.h \
 	fsrefs_test_macros.h \
 	fsrefs_test_memory.c fsrefs_test_memory.h \
+	fsrefs_test_rwlock.c fsrefs_test_rwlock.h \
 	fsrefs_test_tools_info_handle.c \
 	fsrefs_test_unused.h
 
@@ -459,7 +500,9 @@ fsrefs_test_tools_info_handle_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libfsrefs/libfsrefs.la \
-	@LIBCERROR_LIBADD@
+	@LIBCTHREADS_LIBADD@ \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@
 
 fsrefs_test_tools_output_SOURCES = \
 	../fsrefstools/fsrefstools_output.c ../fsrefstools/fsrefstools_output.h \

@@ -932,6 +932,143 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsrefs_block_tree get and insert block descriptor by offset functions with an offset beyond a leaf root node
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_block_tree_offset_beyond_leaf_node(
+     void )
+{
+	libcerror_error_t *error                                = NULL;
+	libfsrefs_block_descriptor_t *block_descriptor          = NULL;
+	libfsrefs_block_descriptor_t *existing_block_descriptor = NULL;
+	libfsrefs_block_tree_t *block_tree                      = NULL;
+	libfsrefs_block_tree_node_t *leaf_block_tree_node       = NULL;
+	off64_t block_offset                                    = 0;
+	int leaf_value_index                                    = -1;
+	int result                                              = 0;
+
+	/* Initialize test
+	 */
+	result = libfsrefs_block_tree_initialize(
+	          &block_tree,
+	          0x10000,
+	          0x4000,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libfsrefs_block_tree_get_block_descriptor_by_offset(
+	          block_tree,
+	          0x10000,
+	          &existing_block_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "existing_block_descriptor",
+	 existing_block_descriptor );
+
+	result = libfsrefs_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          0x10000,
+	          block_descriptor,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "leaf_value_index",
+	 leaf_value_index,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "existing_block_descriptor",
+	 existing_block_descriptor );
+
+	/* Clean up
+	 */
+	result = libfsrefs_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_block_tree_free(
+	          &block_tree,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_descriptor != NULL )
+	{
+		libfsrefs_block_descriptor_free(
+		 &block_descriptor,
+		 NULL );
+	}
+	if( block_tree != NULL )
+	{
+		libfsrefs_block_tree_free(
+		 &block_tree,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -962,6 +1099,10 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_block_tree_get_block_descriptor_by_offset",
 	 fsrefs_test_block_tree_get_block_descriptor_by_offset );
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_block_tree_offset_beyond_leaf_node",
+	 fsrefs_test_block_tree_offset_beyond_leaf_node );
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_block_tree_insert_block_descriptor_by_offset",

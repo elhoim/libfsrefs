@@ -3085,7 +3085,7 @@ int fsrefs_test_internal_volume_open_read(
 
 #if defined( HAVE_FSREFS_TEST_MEMORY )
 	libfsrefs_file_entry_t *root_directory       = NULL;
-	int number_of_malloc_fail_tests              = 6;
+	int number_of_malloc_fail_tests              = 64;
 	int test_number                              = 0;
 #endif
 
@@ -3258,6 +3258,59 @@ int fsrefs_test_internal_volume_open_read(
 	libcerror_error_free(
 	 &error );
 
+	/* A failing open read frees the volume information object
+	 */
+	libfsrefs_volume_close(
+	 volume,
+	 NULL );
+
+	result = libfsrefs_ministore_node_initialize(
+	          &( internal_volume->volume_information_object ),
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Damage the volume header signature
+	 */
+	volume_data[ 3 ] = 'X';
+
+	result = libfsrefs_internal_volume_open_read(
+	          internal_volume,
+	          file_io_handle,
+	          &error );
+
+	volume_data[ 3 ] = 'R';
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "internal_volume->volume_information_object",
+	 internal_volume->volume_information_object );
+
+	result = libfsrefs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSREFS_OPEN_READ,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
 	/* Test libfsrefs_internal_volume_get_volume_name_record error cases
 	 */
 	result = libfsrefs_internal_volume_get_volume_name_record(
@@ -3363,6 +3416,13 @@ int fsrefs_test_internal_volume_open_read(
 		if( fsrefs_test_malloc_attempts_before_fail != -1 )
 		{
 			fsrefs_test_malloc_attempts_before_fail = -1;
+
+			/* Set the file IO handle like libfsrefs_volume_open_file_io_handle does
+			 */
+			if( result == 1 )
+			{
+				( (libfsrefs_internal_volume_t *) volume )->file_io_handle = file_io_handle;
+			}
 		}
 		else
 		{
@@ -3424,6 +3484,231 @@ on_error:
 	if( file_io_handle != NULL )
 	{
 		fsrefs_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( volume_data != NULL )
+	{
+		memory_free(
+		 volume_data );
+	}
+	return( 0 );
+}
+
+/* Tests the volume functions with file IO handle functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_volume_file_io_handle_functions_fail(
+     void )
+{
+	fsrefs_test_io_handle_t test_io_handle;
+
+	libbfio_handle_t *file_io_handle             = NULL;
+	libcerror_error_t *error                     = NULL;
+	libfsrefs_internal_volume_t *internal_volume = NULL;
+	libfsrefs_volume_t *volume                   = NULL;
+	uint8_t *volume_data                         = NULL;
+	size_t volume_data_size                      = 0;
+	int result                                   = 0;
+
+	/* Initialize test
+	 */
+	result = fsrefs_test_build_synthetic_volume_data(
+	          &volume_data,
+	          &volume_data_size,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	if( memory_set(
+	     &test_io_handle,
+	     0,
+	     sizeof( fsrefs_test_io_handle_t ) ) == NULL )
+	{
+		goto on_error;
+	}
+	test_io_handle.data      = volume_data;
+	test_io_handle.data_size = volume_data_size;
+
+	result = fsrefs_test_initialize_file_io_handle_with_io_handle(
+	          &file_io_handle,
+	          &test_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_volume = (libfsrefs_internal_volume_t *) volume;
+
+	/* Test libfsrefs_volume_open_file_io_handle with is open failing
+	 */
+	test_io_handle.fail_is_open = 1;
+
+	result = libfsrefs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSREFS_OPEN_READ,
+	          &error );
+
+	test_io_handle.fail_is_open = 0;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "internal_volume->file_io_handle",
+	 internal_volume->file_io_handle );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "test_io_handle.is_open",
+	 test_io_handle.is_open,
+	 0 );
+
+	/* Test libfsrefs_volume_close with close of the file IO handle failing
+	 */
+	result = libfsrefs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSREFS_OPEN_READ,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	test_io_handle.fail_close = 1;
+
+	result = libfsrefs_volume_close(
+	          volume,
+	          &error );
+
+	test_io_handle.fail_close = 0;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The volume is closed regardless of the error
+	 */
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "internal_volume->file_io_handle",
+	 internal_volume->file_io_handle );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "internal_volume->file_system",
+	 internal_volume->file_system );
+
+	/* Test libfsrefs_volume_close with free of the file IO handle failing
+	 */
+	result = libfsrefs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSREFS_OPEN_READ,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Hand over ownership of the file IO handle to the volume
+	 */
+	internal_volume->file_io_handle_created_in_library = 1;
+	file_io_handle                                     = NULL;
+	test_io_handle.fail_free                           = 1;
+
+	result = libfsrefs_volume_close(
+	          volume,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "internal_volume->file_io_handle",
+	 internal_volume->file_io_handle );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "internal_volume->file_io_handle_created_in_library",
+	 (int) internal_volume->file_io_handle_created_in_library,
+	 0 );
+
+	/* Clean up
+	 */
+	result = libfsrefs_volume_free(
+	          &volume,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	memory_free(
+	 volume_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( volume != NULL )
+	{
+		libfsrefs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
 		 &file_io_handle,
 		 NULL );
 	}
@@ -4411,6 +4696,10 @@ int main(
 		FSREFS_TEST_RUN(
 		 "libfsrefs_internal_volume_open_read",
 		 fsrefs_test_internal_volume_open_read );
+
+		FSREFS_TEST_RUN(
+		 "libfsrefs_volume_file_io_handle_functions_fail",
+		 fsrefs_test_volume_file_io_handle_functions_fail );
 
 #endif
 

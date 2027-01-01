@@ -1,6 +1,6 @@
 # Tests tools functions and types.
 
-$ToolsTests = "getopt info_handle output signal"
+$ToolsTests = "fsrefsinfo getopt info_handle output signal"
 $OptionSets = "offset" -split " "
 
 . .\test_functions.ps1

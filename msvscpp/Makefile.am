@@ -20,6 +20,7 @@ MSVSCPP_FILES = \
 	fsrefs_test_objects_tree/fsrefs_test_objects_tree.vcproj \
 	fsrefs_test_superblock/fsrefs_test_superblock.vcproj \
 	fsrefs_test_support/fsrefs_test_support.vcproj \
+	fsrefs_test_tools_fsrefsinfo/fsrefs_test_tools_fsrefsinfo.vcproj \
 	fsrefs_test_tools_info_handle/fsrefs_test_tools_info_handle.vcproj \
 	fsrefs_test_tools_output/fsrefs_test_tools_output.vcproj \
 	fsrefs_test_tools_signal/fsrefs_test_tools_signal.vcproj \

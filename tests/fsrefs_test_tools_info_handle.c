@@ -39,9 +39,14 @@
 #include "fsrefs_test_libfsrefs.h"
 #include "fsrefs_test_macros.h"
 #include "fsrefs_test_memory.h"
+#include "fsrefs_test_rwlock.h"
 #include "fsrefs_test_unused.h"
 
 #include "../fsrefstools/info_handle.h"
+
+#if defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT )
+#include "../libfsrefs/libfsrefs_volume.h"
+#endif
 
 static system_character_t fsrefs_test_info_handle_control_string[ 6 ] = { 'A', 0x01, 0x1f, 0x7f, 'B', 0 };
 #if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1732,7 +1737,7 @@ int fsrefs_test_tools_info_handle_volume_and_hierarchy_fprint(
 	int result                          = 0;
 
 #if defined( HAVE_FSREFS_TEST_MEMORY )
-	int number_of_malloc_fail_tests     = 32;
+	int number_of_malloc_fail_tests     = 96;
 	int number_of_memcpy_fail_tests     = 16;
 	int test_number                     = 0;
 #endif
@@ -2248,6 +2253,440 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT )
+
+/* Tests the info_handle_free and info_handle_signal_abort functions with library functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_tools_info_handle_library_functions_fail(
+     void )
+{
+	fsrefs_test_io_handle_t test_io_handle;
+
+	info_handle_t *info_handle                   = NULL;
+	libcerror_error_t *error                     = NULL;
+	libfsrefs_internal_volume_t *internal_volume = NULL;
+	libfsrefs_io_handle_t *io_handle             = NULL;
+	int result                                   = 0;
+
+	/* Initialize test
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          0,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test info_handle_signal_abort with the input volume failing to signal abort
+	 */
+	internal_volume            = (libfsrefs_internal_volume_t *) info_handle->input_volume;
+	io_handle                  = internal_volume->io_handle;
+	internal_volume->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	internal_volume->io_handle = io_handle;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test info_handle_free with free of the input file IO handle failing
+	 */
+	if( memory_set(
+	     &test_io_handle,
+	     0,
+	     sizeof( fsrefs_test_io_handle_t ) ) == NULL )
+	{
+		goto on_error;
+	}
+	test_io_handle.fail_free = 1;
+
+	result = libbfio_handle_free(
+	          &( info_handle->input_file_io_handle ),
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsrefs_test_initialize_file_io_handle_with_io_handle(
+	          &( info_handle->input_file_io_handle ),
+	          &test_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+#if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
+
+	/* Test info_handle_free with free of the input volume failing
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          0,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	fsrefs_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	if( fsrefs_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+	{
+		fsrefs_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+#endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
+
+#if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
+
+/* Tests the info_handle_volume_fprint and info_handle_file_system_hierarchy_fprint functions with pthread_rwlock functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_tools_info_handle_read_write_lock(
+     void )
+{
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+	int test_number            = 0;
+
+	/* Initialize test
+	 */
+	result = fsrefs_test_tools_info_handle_write_synthetic_volume_file(
+	          _SYSTEM_STRING( "fsrefs_test_tools_info_handle_lock.raw" ),
+	          0,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          0,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	notify_stream = tmpfile();
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsrefs_test_tools_info_handle_lock.raw" ),
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test info_handle_volume_fprint with the write locks of the name size and name failing
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		fsrefs_test_pthread_rwlock_wrlock_attempts_before_fail = test_number;
+
+		result = info_handle_volume_fprint(
+		          info_handle,
+		          &error );
+
+		if( fsrefs_test_pthread_rwlock_wrlock_attempts_before_fail != -1 )
+		{
+			fsrefs_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSREFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSREFS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Test info_handle_volume_fprint with the read locks of the version, serial number,
+	 * bytes per sector and cluster block size failing
+	 */
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail = test_number;
+
+		result = info_handle_volume_fprint(
+		          info_handle,
+		          &error );
+
+		if( fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+		{
+			fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSREFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSREFS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Test info_handle_file_system_hierarchy_fprint with read locks failing
+	 */
+	for( test_number = 0;
+	     test_number < 16;
+	     test_number++ )
+	{
+		fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail = test_number;
+
+		result = info_handle_file_system_hierarchy_fprint(
+		          info_handle,
+		          &error );
+
+		if( fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail != -1 )
+		{
+			fsrefs_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSREFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSREFS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Test info_handle_file_system_hierarchy_fprint with free of a file entry failing
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		fsrefs_test_pthread_rwlock_destroy_attempts_before_fail = test_number;
+
+		result = info_handle_file_system_hierarchy_fprint(
+		          info_handle,
+		          &error );
+
+		if( fsrefs_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+		{
+			fsrefs_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSREFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSREFS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	/* Clean up
+	 */
+	result = info_handle_close_input(
+	          info_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	fclose(
+	 notify_stream );
+
+	notify_stream = NULL;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+#if defined( HAVE_UNLINK )
+	unlink(
+	 "fsrefs_test_tools_info_handle_lock.raw" );
+#endif
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( notify_stream != NULL )
+	{
+		fclose(
+		 notify_stream );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+#if defined( HAVE_UNLINK )
+	unlink(
+	 "fsrefs_test_tools_info_handle_lock.raw" );
+#endif
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2302,6 +2741,22 @@ int main(
 	FSREFS_TEST_RUN(
 	 "info_handle_volume_and_hierarchy_fprint",
 	 fsrefs_test_tools_info_handle_volume_and_hierarchy_fprint );
+
+#if defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT )
+
+	FSREFS_TEST_RUN(
+	 "info_handle_library_functions_fail",
+	 fsrefs_test_tools_info_handle_library_functions_fail );
+
+#endif
+
+#if defined( HAVE_FSREFS_TEST_RWLOCK_HOOK )
+
+	FSREFS_TEST_RUN(
+	 "info_handle_read_write_lock",
+	 fsrefs_test_tools_info_handle_read_write_lock );
+
+#endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
 
 	return( EXIT_SUCCESS );
 

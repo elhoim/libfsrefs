@@ -38,11 +38,14 @@
 #include "fsrefs_test_rwlock.h"
 #include "fsrefs_test_unused.h"
 
+#include "../libfsrefs/libfsrefs_block_tree.h"
+#include "../libfsrefs/libfsrefs_block_tree_node.h"
 #include "../libfsrefs/libfsrefs_directory_entry.h"
 #include "../libfsrefs/libfsrefs_directory_object.h"
 #include "../libfsrefs/libfsrefs_file_entry.h"
 #include "../libfsrefs/libfsrefs_file_system.h"
 #include "../libfsrefs/libfsrefs_io_handle.h"
+#include "../libfsrefs/libfsrefs_libcdata.h"
 #include "../libfsrefs/libfsrefs_ministore_node.h"
 #include "../libfsrefs/libfsrefs_objects_tree.h"
 
@@ -686,6 +689,193 @@ on_error:
 	}
 #endif /* defined( HAVE_FSREFS_TEST_RWLOCK_HOOK ) */
 
+	return( 0 );
+}
+
+/* Tests the libfsrefs_file_entry_free function with a directory object that fails to be freed
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_file_entry_free_directory_object_fail(
+     void )
+{
+	libbfio_handle_t *file_io_handle                = NULL;
+	libcdata_array_t *sub_nodes_array               = NULL;
+	libcerror_error_t *error                        = NULL;
+	libfsrefs_block_tree_node_t *root_node          = NULL;
+	libfsrefs_file_entry_t *file_entry              = NULL;
+	libfsrefs_file_system_t *file_system            = NULL;
+	libfsrefs_internal_file_entry_t *internal_entry = NULL;
+	libfsrefs_io_handle_t *io_handle                = NULL;
+	libfsrefs_objects_tree_t *objects_tree          = NULL;
+	uint8_t *volume_data                            = NULL;
+	int result                                      = 0;
+
+	/* Initialize test
+	 */
+	result = fsrefs_test_file_entry_open_synthetic(
+	          &volume_data,
+	          &file_io_handle,
+	          &io_handle,
+	          &file_system,
+	          &objects_tree,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A larger volume size so that the node block tree has a branch root node
+	 */
+	io_handle->volume_size = 2080374784;
+
+	result = libfsrefs_file_entry_initialize(
+	          &file_entry,
+	          io_handle,
+	          file_io_handle,
+	          objects_tree,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_entry = (libfsrefs_internal_file_entry_t *) file_entry;
+	root_node      = internal_entry->directory_object->node_block_tree->root_node;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "is_leaf_node",
+	 (int) root_node->is_leaf_node,
+	 0 );
+
+	sub_nodes_array            = root_node->sub_nodes_array;
+	root_node->sub_nodes_array = NULL;
+
+	/* Test error cases
+	 */
+	result = libfsrefs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	/* Clean up
+	 */
+	result = libcdata_array_free(
+	          &sub_nodes_array,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_objects_tree_free(
+	          &objects_tree,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsrefs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 volume_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		libfsrefs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( sub_nodes_array != NULL )
+	{
+		libcdata_array_free(
+		 &sub_nodes_array,
+		 NULL,
+		 NULL );
+	}
+	if( objects_tree != NULL )
+	{
+		libfsrefs_objects_tree_free(
+		 &objects_tree,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		libfsrefs_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		fsrefs_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( volume_data != NULL )
+	{
+		memory_free(
+		 volume_data );
+	}
 	return( 0 );
 }
 
@@ -2407,6 +2597,10 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_file_entry_initialize",
 	 fsrefs_test_file_entry_initialize );
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_file_entry_free_directory_object_fail",
+	 fsrefs_test_file_entry_free_directory_object_fail );
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_file_entry_free",

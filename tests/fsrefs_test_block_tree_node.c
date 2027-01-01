@@ -34,6 +34,7 @@
 #include "fsrefs_test_unused.h"
 
 #include "../libfsrefs/libfsrefs_block_tree_node.h"
+#include "../libfsrefs/libfsrefs_libcdata.h"
 
 #if defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT )
 
@@ -961,6 +962,99 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsrefs_block_tree_node_free function with a branch node without a sub nodes array
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_block_tree_node_free_missing_sub_nodes_array(
+     void )
+{
+	libcdata_array_t *sub_nodes_array            = NULL;
+	libcerror_error_t *error                     = NULL;
+	libfsrefs_block_tree_node_t *block_tree_node = NULL;
+	int result                                   = 0;
+
+	/* Initialize test
+	 */
+	result = libfsrefs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          0x100000000UL,
+	          0x4000,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "block_tree_node->is_leaf_node",
+	 (int) block_tree_node->is_leaf_node,
+	 0 );
+
+	sub_nodes_array                  = block_tree_node->sub_nodes_array;
+	block_tree_node->sub_nodes_array = NULL;
+
+	/* Test error cases
+	 */
+	result = libfsrefs_block_tree_node_free(
+	          &block_tree_node,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "block_tree_node",
+	 block_tree_node );
+
+	/* Clean up
+	 */
+	result = libcdata_array_free(
+	          &sub_nodes_array,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_tree_node != NULL )
+	{
+		libfsrefs_block_tree_node_free(
+		 &block_tree_node,
+		 NULL,
+		 NULL );
+	}
+	if( sub_nodes_array != NULL )
+	{
+		libcdata_array_free(
+		 &sub_nodes_array,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -983,6 +1077,10 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_block_tree_node_initialize",
 	 fsrefs_test_block_tree_node_initialize );
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_block_tree_node_free_missing_sub_nodes_array",
+	 fsrefs_test_block_tree_node_free_missing_sub_nodes_array );
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_block_tree_node_free",

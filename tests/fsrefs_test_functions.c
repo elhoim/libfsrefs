@@ -32,10 +32,12 @@
 #include <stdlib.h>
 #endif
 
+#include "fsrefs_test_functions.h"
 #include "fsrefs_test_libbfio.h"
 #include "fsrefs_test_libcerror.h"
 #include "fsrefs_test_libclocale.h"
 #include "fsrefs_test_libuna.h"
+#include "fsrefs_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -622,6 +624,172 @@ on_error:
 	return( -1 );
 }
 
+/* Frees a test IO handle
+ * The IO handle is managed by the caller and is not freed
+ * Returns 1 if successful or -1 on error
+ */
+static int fsrefs_test_io_handle_free(
+            intptr_t **io_handle,
+            libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	fsrefs_test_io_handle_t *test_io_handle = NULL;
+
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	test_io_handle = (fsrefs_test_io_handle_t *) *io_handle;
+	*io_handle     = NULL;
+
+	if( test_io_handle->fail_free != 0 )
+	{
+		return( -1 );
+	}
+	return( 1 );
+}
+
+/* Opens a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int fsrefs_test_io_handle_open(
+            intptr_t *io_handle,
+            int access_flags FSREFS_TEST_ATTRIBUTE_UNUSED,
+            libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	FSREFS_TEST_UNREFERENCED_PARAMETER( access_flags )
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	( (fsrefs_test_io_handle_t *) io_handle )->is_open = 1;
+	( (fsrefs_test_io_handle_t *) io_handle )->offset  = 0;
+
+	return( 1 );
+}
+
+/* Closes a test IO handle
+ * Returns 0 if successful or -1 on error
+ */
+static int fsrefs_test_io_handle_close(
+            intptr_t *io_handle,
+            libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	( (fsrefs_test_io_handle_t *) io_handle )->is_open = 0;
+
+	if( ( (fsrefs_test_io_handle_t *) io_handle )->fail_close != 0 )
+	{
+		return( -1 );
+	}
+	return( 0 );
+}
+
+/* Reads from a test IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+static ssize_t fsrefs_test_io_handle_read(
+                intptr_t *io_handle,
+                uint8_t *buffer,
+                size_t size,
+                libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	fsrefs_test_io_handle_t *test_io_handle = NULL;
+
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	test_io_handle = (fsrefs_test_io_handle_t *) io_handle;
+
+	if( test_io_handle->offset >= (off64_t) test_io_handle->data_size )
+	{
+		return( 0 );
+	}
+	if( size > ( test_io_handle->data_size - (size_t) test_io_handle->offset ) )
+	{
+		size = test_io_handle->data_size - (size_t) test_io_handle->offset;
+	}
+	if( memory_copy(
+	     buffer,
+	     &( test_io_handle->data[ test_io_handle->offset ] ),
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+	test_io_handle->offset += (off64_t) size;
+
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in a test IO handle
+ * Returns the offset if successful or -1 on error
+ */
+static off64_t fsrefs_test_io_handle_seek_offset(
+                intptr_t *io_handle,
+                off64_t offset,
+                int whence,
+                libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( whence != SEEK_SET )
+	{
+		return( -1 );
+	}
+	( (fsrefs_test_io_handle_t *) io_handle )->offset = offset;
+
+	return( offset );
+}
+
+/* Determines if a test IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+static int fsrefs_test_io_handle_is_open(
+            intptr_t *io_handle,
+            libcerror_error_t **error FSREFS_TEST_ATTRIBUTE_UNUSED )
+{
+	FSREFS_TEST_UNREFERENCED_PARAMETER( error )
+
+	if( ( (fsrefs_test_io_handle_t *) io_handle )->fail_is_open != 0 )
+	{
+		return( -1 );
+	}
+	return( ( (fsrefs_test_io_handle_t *) io_handle )->is_open );
+}
+
+/* Creates a file IO handle that uses a test IO handle
+ * Returns 1 if successful or -1 on error
+ */
+int fsrefs_test_initialize_file_io_handle_with_io_handle(
+     libbfio_handle_t **file_io_handle,
+     fsrefs_test_io_handle_t *io_handle,
+     libcerror_error_t **error )
+{
+	static char *function = "fsrefs_test_initialize_file_io_handle_with_io_handle";
+
+	if( libbfio_handle_initialize(
+	     file_io_handle,
+	     (intptr_t *) io_handle,
+	     &fsrefs_test_io_handle_free,
+	     NULL,
+	     &fsrefs_test_io_handle_open,
+	     &fsrefs_test_io_handle_close,
+	     &fsrefs_test_io_handle_read,
+	     NULL,
+	     &fsrefs_test_io_handle_seek_offset,
+	     NULL,
+	     &fsrefs_test_io_handle_is_open,
+	     NULL,
+	     LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to create file IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	return( 1 );
+}
+
 /* Closes a file IO handle for test data
  * Returns 0 if successful or -1 on error
  */
@@ -788,6 +956,135 @@ static void fsrefs_test_write_file_values_node(
 	byte_stream_copy_from_uint32_little_endian(
 	 &( buffer[ 320 ] ),
 	 32 );
+}
+
+/* Builds ministore node data with a number of records that have the same key and value
+ * Returns 1 if successful or -1 on error
+ */
+int fsrefs_test_build_ministore_node_data(
+     uint8_t *data,
+     size_t data_size,
+     size_t header_data_size,
+     uint32_t number_of_records,
+     const uint8_t *key_data,
+     uint16_t key_data_size,
+     const uint8_t *value_data,
+     uint16_t value_data_size,
+     libcerror_error_t **error )
+{
+	uint8_t *node             = NULL;
+	uint8_t *record           = NULL;
+	static char *function     = "fsrefs_test_build_ministore_node_data";
+	size_t node_header_offset = 0;
+	uint32_t data_area_size   = 0;
+	uint32_t record_index     = 0;
+	uint32_t record_size      = 0;
+
+	node_header_offset = 40 + header_data_size;
+	record_size        = (uint32_t) 16 + key_data_size + value_data_size;
+	data_area_size     = 32 + ( number_of_records * record_size );
+
+	if( ( data == NULL )
+	 || ( key_data == NULL )
+	 || ( value_data == NULL )
+	 || ( ( node_header_offset + data_area_size + ( number_of_records * 4 ) ) > data_size ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid data.",
+		 function );
+
+		return( -1 );
+	}
+	if( memory_set(
+	     data,
+	     0,
+	     data_size ) == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_MEMORY,
+		 LIBCERROR_MEMORY_ERROR_SET_FAILED,
+		 "%s: unable to clear data.",
+		 function );
+
+		return( -1 );
+	}
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 0 ] ),
+	 (uint32_t) node_header_offset );
+	byte_stream_copy_from_uint16_little_endian(
+	 &( data[ 4 ] ),
+	 36 );
+
+	node = &( data[ node_header_offset ] );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node[ 0 ] ),
+	 32 );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node[ 4 ] ),
+	 data_area_size );
+
+	node[ 13 ] = 0x02;
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node[ 16 ] ),
+	 data_area_size );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node[ 20 ] ),
+	 number_of_records );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node[ 24 ] ),
+	 data_area_size + ( number_of_records * 4 ) );
+
+	for( record_index = 0;
+	     record_index < number_of_records;
+	     record_index++ )
+	{
+		record = &( node[ 32 + ( record_index * record_size ) ] );
+
+		byte_stream_copy_from_uint32_little_endian(
+		 &( record[ 0 ] ),
+		 record_size );
+		byte_stream_copy_from_uint16_little_endian(
+		 &( record[ 4 ] ),
+		 16 );
+		byte_stream_copy_from_uint16_little_endian(
+		 &( record[ 6 ] ),
+		 key_data_size );
+		byte_stream_copy_from_uint16_little_endian(
+		 &( record[ 10 ] ),
+		 (uint16_t) ( 16 + key_data_size ) );
+		byte_stream_copy_from_uint16_little_endian(
+		 &( record[ 12 ] ),
+		 value_data_size );
+
+		if( ( memory_copy(
+		       &( record[ 16 ] ),
+		       key_data,
+		       key_data_size ) == NULL )
+		 || ( memory_copy(
+		       &( record[ 16 + key_data_size ] ),
+		       value_data,
+		       value_data_size ) == NULL ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_COPY_FAILED,
+			 "%s: unable to copy record data.",
+			 function );
+
+			return( -1 );
+		}
+		byte_stream_copy_from_uint32_little_endian(
+		 &( node[ data_area_size + ( record_index * 4 ) ] ),
+		 32 + ( record_index * record_size ) );
+	}
+	return( 1 );
 }
 
 /* Builds a synthetic 40-block (655360-byte) ReFS v1.2 volume image in memory

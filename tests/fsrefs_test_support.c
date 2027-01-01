@@ -845,6 +845,140 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsrefs_check_volume_signature_file_io_handle function with file IO handle functions failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_check_volume_signature_file_io_handle_functions_fail(
+     void )
+{
+	uint8_t signature_block[ 512 ];
+
+	fsrefs_test_io_handle_t test_io_handle;
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+
+	/* Initialize test
+	 */
+	if( memory_set(
+	     signature_block,
+	     0,
+	     512 ) == NULL )
+	{
+		goto on_error;
+	}
+	signature_block[ 3 ] = 'R';
+	signature_block[ 4 ] = 'e';
+	signature_block[ 5 ] = 'F';
+	signature_block[ 6 ] = 'S';
+
+	if( memory_set(
+	     &test_io_handle,
+	     0,
+	     sizeof( fsrefs_test_io_handle_t ) ) == NULL )
+	{
+		goto on_error;
+	}
+	test_io_handle.data      = signature_block;
+	test_io_handle.data_size = 512;
+
+	result = fsrefs_test_initialize_file_io_handle_with_io_handle(
+	          &file_io_handle,
+	          &test_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The file IO handle is closed again after the check
+	 */
+	result = libfsrefs_check_volume_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "test_io_handle.is_open",
+	 test_io_handle.is_open,
+	 0 );
+
+	/* Test error cases
+	 */
+	test_io_handle.fail_is_open = 1;
+
+	result = libfsrefs_check_volume_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	test_io_handle.fail_is_open = 0;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	test_io_handle.fail_close = 1;
+
+	result = libfsrefs_check_volume_signature_file_io_handle(
+	          file_io_handle,
+	          &error );
+
+	test_io_handle.fail_close = 0;
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libbfio_handle_free(
+	          &file_io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -990,6 +1124,10 @@ int main(
 		 "libfsrefs_check_volume_signature_file_io_handle",
 		 fsrefs_test_check_volume_signature_file_io_handle,
 		 source );
+
+		FSREFS_TEST_RUN(
+		 "libfsrefs_check_volume_signature_file_io_handle_functions_fail",
+		 fsrefs_test_check_volume_signature_file_io_handle_functions_fail );
 
 		if( created_temp_file != 0 )
 		{
