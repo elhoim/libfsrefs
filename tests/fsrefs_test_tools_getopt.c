@@ -30,6 +30,10 @@
 #include <stdlib.h>
 #endif
 
+#if defined( HAVE_STRING_H ) || defined( WINAPI )
+#include <string.h>
+#endif
+
 #include "fsrefs_test_macros.h"
 #include "fsrefs_test_unused.h"
 
@@ -55,6 +59,9 @@ static const fsrefstools_option_t fsrefs_test_tools_getopt_options2[] = {
 	{ 'v', NULL, "Verbose output" },
 	{ 'V', NULL, "Print version" },
 	{ 0, "source_volume_path_with_very_long_name", "The source volume to process" } };
+
+static const fsrefstools_option_t fsrefs_test_tools_getopt_options3[] = {
+	{ 0, "a_source_volume_path_with_a_name_that_is_longer_than_the_maximum_line_length_of_the_usage_output", "The source volume to process" } };
 
 static const system_character_t fsrefs_test_tools_getopt_expected_options[] = { 'a', ':', 'b', 0 };
 
@@ -275,6 +282,68 @@ on_error:
 	return( 0 );
 }
 
+/* Tests that fsrefstools_getopt_usage_fprint wraps a positional argument that does not fit on the usage line
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_tools_getopt_usage_fprint_long_argument(
+     void )
+{
+	char output[ 1024 ];
+
+	FILE *stream      = NULL;
+	size_t read_count = 0;
+
+	stream = tmpfile();
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "stream",
+	 stream );
+
+	fsrefstools_getopt_usage_fprint(
+	 stream,
+	 "fsrefstest",
+	 NULL,
+	 fsrefs_test_tools_getopt_options3,
+	 1 );
+
+	rewind(
+	 stream );
+
+	read_count = fread(
+	              output,
+	              1,
+	              1023,
+	              stream );
+
+	FSREFS_TEST_ASSERT_GREATER_THAN_INT(
+	 "read_count",
+	 (int) read_count,
+	 0 );
+
+	output[ read_count ] = 0;
+
+	/* The argument is on a new line, indented to the length of "Usage: fsrefstest"
+	 */
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "wrapped argument",
+	 strstr(
+	  output,
+	  "fsrefstest\n                  a_source_volume_path_with" ) );
+
+	fclose(
+	 stream );
+
+	return( 1 );
+
+on_error:
+	if( stream != NULL )
+	{
+		fclose(
+		 stream );
+	}
+	return( 0 );
+}
+
 /* Tests the fsrefstools_getopt_get_options_string function
  * Returns 1 if successful or 0 if not
  */
@@ -418,6 +487,10 @@ int main(
 	FSREFS_TEST_RUN(
 	 "fsrefstools_getopt_usage_fprint",
 	 fsrefs_test_tools_getopt_usage_fprint );
+
+	FSREFS_TEST_RUN(
+	 "fsrefstools_getopt_usage_fprint_long_argument",
+	 fsrefs_test_tools_getopt_usage_fprint_long_argument );
 
 	FSREFS_TEST_RUN(
 	 "fsrefstools_getopt_get_options_string",

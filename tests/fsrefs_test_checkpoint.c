@@ -2920,6 +2920,220 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+/* Tests the libfsrefs_checkpoint_read_data function with realloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_checkpoint_read_data_realloc_fail(
+     void )
+{
+	uint8_t checkpoint_data[ 1024 ];
+
+	libcerror_error_t *error           = NULL;
+	libfsrefs_checkpoint_t *checkpoint = NULL;
+	libfsrefs_io_handle_t *io_handle   = NULL;
+	uint32_t block_reference_index     = 0;
+	int number_of_entries              = 0;
+	int result                         = 0;
+
+	/* Initialize test: format version 1 checkpoint with 17 block references
+	 */
+	if( memory_set(
+	     checkpoint_data,
+	     0,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* Self reference data offset and size, sequence number and number of offsets
+	 */
+	checkpoint_data[ 4 ]  = 1;
+	checkpoint_data[ 6 ]  = 2;
+	checkpoint_data[ 8 ]  = 160;
+	checkpoint_data[ 12 ] = 24;
+	checkpoint_data[ 16 ] = 2;
+	checkpoint_data[ 40 ] = 17;
+
+	/* Offsets are relative to the start of the 48 byte metadata block header
+	 */
+	for( block_reference_index = 0;
+	     block_reference_index < 17;
+	     block_reference_index++ )
+	{
+		byte_stream_copy_from_uint32_little_endian(
+		 &( checkpoint_data[ 44 + ( block_reference_index * 4 ) ] ),
+		 184 + ( block_reference_index * 24 ) );
+
+		checkpoint_data[ 136 + ( block_reference_index * 24 ) ]      = 33;
+		checkpoint_data[ 136 + ( block_reference_index * 24 ) + 10 ] = 1;
+		checkpoint_data[ 136 + ( block_reference_index * 24 ) + 11 ] = 8;
+		checkpoint_data[ 136 + ( block_reference_index * 24 ) + 12 ] = 4;
+	}
+	/* Self reference block reference
+	 */
+	checkpoint_data[ 112 ]      = 31;
+	checkpoint_data[ 112 + 10 ] = 1;
+	checkpoint_data[ 112 + 11 ] = 8;
+	checkpoint_data[ 112 + 12 ] = 4;
+
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->major_format_version = 1;
+	io_handle->metadata_block_size  = 16384;
+
+	result = libfsrefs_checkpoint_initialize(
+	          &checkpoint,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with more entries than the initial size of the array
+	 */
+	result = libfsrefs_checkpoint_read_data(
+	          checkpoint,
+	          io_handle,
+	          checkpoint_data,
+	          1024,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_checkpoint_get_number_of_ministore_tree_block_references(
+	          checkpoint,
+	          &number_of_entries,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 17 );
+
+	result = libfsrefs_checkpoint_free(
+	          &checkpoint,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_checkpoint_initialize(
+	          &checkpoint,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with realloc failing
+	 */
+	fsrefs_test_realloc_attempts_before_fail = 0;
+
+	result = libfsrefs_checkpoint_read_data(
+	          checkpoint,
+	          io_handle,
+	          checkpoint_data,
+	          1024,
+	          &error );
+
+	if( fsrefs_test_realloc_attempts_before_fail != -1 )
+	{
+		fsrefs_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libfsrefs_checkpoint_get_number_of_ministore_tree_block_references(
+		          checkpoint,
+		          &number_of_entries,
+		          &error );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "number_of_entries",
+		 number_of_entries,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = libfsrefs_checkpoint_free(
+	          &checkpoint,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( checkpoint != NULL )
+	{
+		libfsrefs_checkpoint_free(
+		 &checkpoint,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -2959,6 +3173,14 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_checkpoint_read_data",
 	 fsrefs_test_checkpoint_read_data );
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_checkpoint_read_data_realloc_fail",
+	 fsrefs_test_checkpoint_read_data_realloc_fail );
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_checkpoint_read_file_io_handle",

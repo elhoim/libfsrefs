@@ -37,6 +37,7 @@
 
 #include "../libfsrefs/libfsrefs_directory_entry.h"
 #include "../libfsrefs/libfsrefs_io_handle.h"
+#include "../libfsrefs/libfsrefs_libcdata.h"
 #include "../libfsrefs/libfsrefs_node_record.h"
 
 #if defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT )
@@ -2215,6 +2216,234 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+/* Tests the libfsrefs_directory_entry_read_file_values function with realloc failing
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_directory_entry_read_file_values_realloc_fail(
+     void )
+{
+	uint8_t node_data[ 2560 ];
+
+	libcerror_error_t *error                     = NULL;
+	libfsrefs_directory_entry_t *directory_entry = NULL;
+	libfsrefs_io_handle_t *io_handle             = NULL;
+	uint8_t *record                              = NULL;
+	uint32_t record_index                        = 0;
+	int number_of_entries                        = 0;
+	int result                                   = 0;
+
+	/* Initialize test: a file values ministore node with 128 bytes of header data
+	 * and 17 resident attribute records of 120 bytes
+	 */
+	if( memory_set(
+	     node_data,
+	     0,
+	     2560 ) == NULL )
+	{
+		goto on_error;
+	}
+	node_data[ 0 ]   = 168;
+	node_data[ 4 ]   = 36;
+	node_data[ 168 ] = 32;
+	node_data[ 181 ] = 0x02;
+
+	/* Data area end offset, record offsets start offset and number of records
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node_data[ 172 ] ),
+	 32 + ( 17 * 120 ) );
+	byte_stream_copy_from_uint32_little_endian(
+	 &( node_data[ 184 ] ),
+	 32 + ( 17 * 120 ) );
+
+	node_data[ 188 ] = 17;
+
+	for( record_index = 0;
+	     record_index < 17;
+	     record_index++ )
+	{
+		record = &( node_data[ 200 + ( record_index * 120 ) ] );
+
+		/* Record with a 22 byte key and an 80 byte value
+		 */
+		record[ 0 ]  = 120;
+		record[ 4 ]  = 16;
+		record[ 6 ]  = 22;
+		record[ 10 ] = 40;
+		record[ 12 ] = 80;
+
+		/* Attribute type: $DATA
+		 */
+		record[ 16 + 8 ] = 0x80;
+
+		/* Inline data offset and size
+		 */
+		record[ 40 + 4 ] = 60;
+		record[ 40 + 8 ] = 8;
+
+		byte_stream_copy_from_uint32_little_endian(
+		 &( node_data[ 200 + ( 17 * 120 ) + ( record_index * 4 ) ] ),
+		 32 + ( record_index * 120 ) );
+	}
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->major_format_version = 1;
+	io_handle->metadata_block_size  = 16384;
+
+	result = libfsrefs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with more entries than the initial size of the array
+	 */
+	result = libfsrefs_directory_entry_read_file_values(
+	          directory_entry,
+	          io_handle,
+	          node_data,
+	          2560,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          directory_entry->attributes_array,
+	          &number_of_entries,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 17 );
+
+	result = libfsrefs_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with realloc failing, the first realloc grows the records array of the ministore node
+	 */
+	fsrefs_test_realloc_attempts_before_fail = 1;
+
+	result = libfsrefs_directory_entry_read_file_values(
+	          directory_entry,
+	          io_handle,
+	          node_data,
+	          2560,
+	          &error );
+
+	if( fsrefs_test_realloc_attempts_before_fail != -1 )
+	{
+		fsrefs_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_get_number_of_entries(
+		          directory_entry->attributes_array,
+		          &number_of_entries,
+		          &error );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "number_of_entries",
+		 number_of_entries,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = libfsrefs_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry != NULL )
+	{
+		libfsrefs_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -2259,6 +2488,14 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_directory_entry_read_file_values",
 	 fsrefs_test_directory_entry_read_file_values );
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_directory_entry_read_file_values_realloc_fail",
+	 fsrefs_test_directory_entry_read_file_values_realloc_fail );
+
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_directory_entry_read_node_record",

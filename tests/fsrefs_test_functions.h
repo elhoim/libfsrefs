@@ -64,6 +64,57 @@ int fsrefs_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
 
+/* IO handle of a file IO handle whose functions can be made to fail
+ */
+typedef struct fsrefs_test_io_handle fsrefs_test_io_handle_t;
+
+struct fsrefs_test_io_handle
+{
+	/* The data
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The current offset
+	 */
+	off64_t offset;
+
+	/* Value to indicate the IO handle is open
+	 */
+	int is_open;
+
+	/* Value to indicate the is open function should fail
+	 */
+	int fail_is_open;
+
+	/* Value to indicate the close function should fail
+	 */
+	int fail_close;
+
+	/* Value to indicate the free function should fail
+	 */
+	int fail_free;
+};
+
+int fsrefs_test_initialize_file_io_handle_with_io_handle(
+     libbfio_handle_t **file_io_handle,
+     fsrefs_test_io_handle_t *io_handle,
+     libcerror_error_t **error );
+
+int fsrefs_test_build_ministore_node_data(
+     uint8_t *data,
+     size_t data_size,
+     size_t header_data_size,
+     uint32_t number_of_records,
+     const uint8_t *key_data,
+     uint16_t key_data_size,
+     const uint8_t *value_data,
+     uint16_t value_data_size,
+     libcerror_error_t **error );
+
 int fsrefs_test_build_synthetic_volume_data(
      uint8_t **data,
      size_t *data_size,

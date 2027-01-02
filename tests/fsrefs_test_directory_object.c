@@ -40,6 +40,7 @@
 #include "../libfsrefs/libfsrefs_directory_object.h"
 #include "../libfsrefs/libfsrefs_file_system.h"
 #include "../libfsrefs/libfsrefs_io_handle.h"
+#include "../libfsrefs/libfsrefs_libcdata.h"
 #include "../libfsrefs/libfsrefs_ministore_node.h"
 #include "../libfsrefs/libfsrefs_node_record.h"
 #include "../libfsrefs/libfsrefs_objects_tree.h"
@@ -1596,6 +1597,509 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsrefs_directory_object_read_node function with a missing record and failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_directory_object_read_node_errors(
+     void )
+{
+	uint8_t node_data[ 2048 ];
+	uint8_t value_data[ 72 ];
+
+	uint8_t key_data[ 6 ]                          = { 0x30, 0x00, 0x02, 0x00, 'a', 0x00 };
+	libcerror_error_t *error                       = NULL;
+	libfsrefs_directory_object_t *directory_object = NULL;
+	libfsrefs_io_handle_t *io_handle               = NULL;
+	libfsrefs_ministore_node_t *ministore_node     = NULL;
+	libfsrefs_objects_tree_t *objects_tree         = NULL;
+	libfsrefs_file_system_t *file_system           = NULL;
+	int entry_index                                = 0;
+	int result                                     = 0;
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+	int number_of_entries                          = 0;
+#endif
+
+	/* Initialize test: a ministore node with 17 sub directory records
+	 */
+	if( memory_set(
+	     value_data,
+	     0,
+	     72 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = fsrefs_test_build_ministore_node_data(
+	          node_data,
+	          2048,
+	          0,
+	          17,
+	          key_data,
+	          6,
+	          value_data,
+	          72,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->major_format_version = 1;
+	io_handle->metadata_block_size  = 16384;
+	io_handle->volume_size          = 2080374784;
+
+	result = libfsrefs_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_objects_tree_initialize(
+	          &objects_tree,
+	          file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_object_initialize(
+	          &directory_object,
+	          io_handle,
+	          objects_tree,
+	          0x00000600UL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_initialize(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_ministore_node_read_data(
+	          ministore_node,
+	          io_handle,
+	          node_data,
+	          2048,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSREFS_TEST_MEMORY )
+
+	/* Test with more entries than the initial size of the array
+	 */
+	result = libfsrefs_directory_object_read_node(
+	          directory_object,
+	          io_handle,
+	          NULL,
+	          ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          directory_object->directory_entries_array,
+	          &number_of_entries,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 17 );
+
+	result = libfsrefs_directory_object_free(
+	          &directory_object,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_object_initialize(
+	          &directory_object,
+	          io_handle,
+	          objects_tree,
+	          0x00000600UL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with realloc failing
+	 */
+	fsrefs_test_realloc_attempts_before_fail = 0;
+
+	result = libfsrefs_directory_object_read_node(
+	          directory_object,
+	          io_handle,
+	          NULL,
+	          ministore_node,
+	          &error );
+
+	if( fsrefs_test_realloc_attempts_before_fail != -1 )
+	{
+		fsrefs_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSREFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_get_number_of_entries(
+		          directory_object->directory_entries_array,
+		          &number_of_entries,
+		          &error );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FSREFS_TEST_ASSERT_EQUAL_INT(
+		 "number_of_entries",
+		 number_of_entries,
+		 0 );
+	}
+#endif /* defined( HAVE_FSREFS_TEST_MEMORY ) */
+
+	/* Test missing record
+	 */
+	result = libcdata_array_append_entry(
+	          ministore_node->records_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_object_read_node(
+	          directory_object,
+	          io_handle,
+	          NULL,
+	          ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsrefs_ministore_node_free(
+	          &ministore_node,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_object_free(
+	          &directory_object,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_objects_tree_free(
+	          &objects_tree,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ministore_node != NULL )
+	{
+		libfsrefs_ministore_node_free(
+		 &ministore_node,
+		 NULL );
+	}
+	if( directory_object != NULL )
+	{
+		libfsrefs_directory_object_free(
+		 &directory_object,
+		 NULL );
+	}
+	if( objects_tree != NULL )
+	{
+		libfsrefs_objects_tree_free(
+		 &objects_tree,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		libfsrefs_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfsrefs_directory_object_free function with a node block tree that fails to be freed
+ * Returns 1 if successful or 0 if not
+ */
+int fsrefs_test_directory_object_free_node_block_tree_fail(
+     void )
+{
+	libcdata_array_t *sub_nodes_array              = NULL;
+	libcerror_error_t *error                       = NULL;
+	libfsrefs_directory_object_t *directory_object = NULL;
+	libfsrefs_file_system_t *file_system           = NULL;
+	libfsrefs_io_handle_t *io_handle               = NULL;
+	libfsrefs_objects_tree_t *objects_tree         = NULL;
+	int result                                     = 0;
+
+	/* Initialize test
+	 */
+	result = libfsrefs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->metadata_block_size = 16384;
+	io_handle->volume_size         = 2080374784;
+
+	result = libfsrefs_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_objects_tree_initialize(
+	          &objects_tree,
+	          file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_directory_object_initialize(
+	          &directory_object,
+	          io_handle,
+	          objects_tree,
+	          0x00000600UL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A branch node without a sub nodes array cannot be freed without errors
+	 */
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "is_leaf_node",
+	 (int) directory_object->node_block_tree->root_node->is_leaf_node,
+	 0 );
+
+	sub_nodes_array                                               = directory_object->node_block_tree->root_node->sub_nodes_array;
+	directory_object->node_block_tree->root_node->sub_nodes_array = NULL;
+
+	/* Test error cases
+	 */
+	result = libfsrefs_directory_object_free(
+	          &directory_object,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSREFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSREFS_TEST_ASSERT_IS_NULL(
+	 "directory_object",
+	 directory_object );
+
+	/* Clean up
+	 */
+	result = libcdata_array_free(
+	          &sub_nodes_array,
+	          NULL,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_objects_tree_free(
+	          &objects_tree,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsrefs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSREFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_object != NULL )
+	{
+		libfsrefs_directory_object_free(
+		 &directory_object,
+		 NULL );
+	}
+	if( sub_nodes_array != NULL )
+	{
+		libcdata_array_free(
+		 &sub_nodes_array,
+		 NULL,
+		 NULL );
+	}
+	if( objects_tree != NULL )
+	{
+		libfsrefs_objects_tree_free(
+		 &objects_tree,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		libfsrefs_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsrefs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSREFS_DLL_IMPORT ) */
 
 /* The main program
@@ -1622,6 +2126,14 @@ int main(
 	FSREFS_TEST_RUN(
 	 "libfsrefs_directory_object_free",
 	 fsrefs_test_directory_object_free );
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_directory_object_read_node_errors",
+	 fsrefs_test_directory_object_read_node_errors );
+
+	FSREFS_TEST_RUN(
+	 "libfsrefs_directory_object_free_node_block_tree_fail",
+	 fsrefs_test_directory_object_free_node_block_tree_fail );
 
 	FSREFS_TEST_RUN(
 	 "libfsrefs_directory_object_read",

@@ -180,7 +180,15 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsrefs_test_functions.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsrefs_test_memory.c"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsrefs_test_rwlock.c"
 				>
 			</File>
 			<File
@@ -202,7 +210,19 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsrefs_test_functions.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsrefs_test_libbfio.h"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsrefs_test_libcerror.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsrefs_test_libfsrefs.h"
 				>
 			</File>
 			<File
@@ -211,6 +231,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\fsrefs_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsrefs_test_rwlock.h"
 				>
 			</File>
 			<File
